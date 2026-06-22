@@ -3,12 +3,7 @@
 %{ if ebs_data_volume }
 /usr/bin/systemctl stop nexus
 
-IMDS_TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)
-if [ -n "$IMDS_TOKEN" ]; then
-	INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
-else
-	INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/placement/availability-zone)
-fi
+INSTANCE_ID=`curl -s http://169.254.169.254/latest/meta-data/instance-id`
 
 # wait for ebs volume to be attached
 while true
