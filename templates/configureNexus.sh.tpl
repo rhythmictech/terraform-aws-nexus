@@ -3,7 +3,13 @@
 %{ if ebs_data_volume }
 /usr/bin/systemctl stop nexus
 
-INSTANCE_ID=`curl -s http://169.254.169.254/latest/meta-data/instance-id`
+# Fetch the instance ID, supporting both IMDSv2 (token required) and IMDSv1
+IMDS_TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)
+if [ -n "$IMDS_TOKEN" ]; then
+    INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+else
+    INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id)
+fi
 
 # wait for ebs volume to be attached
 while true
@@ -78,7 +84,7 @@ chown -R nexus:nexus /opt/nexus/sonatype-work
 systemctl restart nexus
 
 echo "Checking if license is provided"
-if [ -z "${license_secret}"] ; then
+if [ -z "${license_secret}" ] ; then
 
     echo "Configuring as OSS"
     cat > /opt/nexus/sonatype-work/nexus3/etc/nexus.properties << END
@@ -91,7 +97,7 @@ else
     nexus.licenseFile=/opt/nexus/sonatype-work/nexus3/nexus.lic
 END
 
-    aws --region us-east-1 secretsmanager get-secret-value \
+    aws --region ${region} secretsmanager get-secret-value \
         --secret-id ${license_secret} --version-stage AWSCURRENT \
         --query SecretBinary --output text | base64 -d > /opt/nexus/sonatype-work/nexus3/nexus.lic
 
