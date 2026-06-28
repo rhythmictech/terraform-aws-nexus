@@ -87,14 +87,12 @@ echo "Checking if license is provided"
 if [ -z "${license_secret}" ] ; then
 
     echo "Configuring as OSS"
-    cat > /opt/nexus/sonatype-work/nexus3/etc/nexus.properties << END
-    nexus.loadAsOSS=true
+    echo nexus.loadAsOSS=true >> /opt/nexus/sonatype-work/nexus3/etc/nexus.properties
 END
 
 else
     echo "Configuring as Pro"
-    cat > /opt/nexus/sonatype-work/nexus3/etc/nexus.properties << END
-    nexus.licenseFile=/opt/nexus/sonatype-work/nexus3/nexus.lic
+    echo nexus.licenseFile=/opt/nexus/sonatype-work/nexus3/nexus.lic >> /opt/nexus/sonatype-work/nexus3/etc/nexus.properties
 END
 
     aws --region ${region} secretsmanager get-secret-value \

@@ -94,16 +94,12 @@ resource "aws_ebs_volume" "data" {
   )
 }
 
-locals {
-  combined_user_data = "${data.cloudinit_config.this.rendered}\n${var.additional_user_data}"
-}
-
 resource "aws_launch_template" "this" {
   name_prefix   = var.name
   image_id      = var.ami_id
   instance_type = var.asg_instance_type
   key_name      = var.asg_key_name
-  user_data     = base64encode(local.combined_user_data)
+  user_data     = data.cloudinit_config.this.rendered
 
   iam_instance_profile {
     name = aws_iam_instance_profile.this.name
