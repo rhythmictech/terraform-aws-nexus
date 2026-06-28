@@ -85,7 +85,7 @@ resource "aws_lb_listener" "this" {
   load_balancer_arn = aws_lb.this.id
   port              = 443
   protocol          = "HTTPS"
-  ssl_policy        = "ELBSecurityPolicy-TLS-1-2-2017-01"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
 
   default_action {
     target_group_arn = aws_lb_target_group.this.id
@@ -122,7 +122,7 @@ resource "aws_lb_listener" "additional_this" {
   load_balancer_arn = aws_lb.this.id
   port              = var.additional_ports[count.index]
   protocol          = var.additional_ports_protocol
-  ssl_policy        = "ELBSecurityPolicy-TLS-1-2-2017-01"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
 
   default_action {
     target_group_arn = aws_lb_target_group.additional_this[count.index].id

@@ -18,8 +18,8 @@ data "aws_region" "current" {
 data "cloudinit_config" "this" {
 
   part {
-    filename = "text/x-shellscript"
-    content  = local.configure_script
+    content_type = "text/x-shellscript"
+    content      = local.configure_script
   }
 
   part {
@@ -34,11 +34,15 @@ resource "aws_autoscaling_group" "this" {
   health_check_grace_period = 600
   health_check_type         = "ELB"
   force_delete              = false
-  launch_configuration      = aws_launch_configuration.this.name
   max_size                  = var.asg_max_size
   min_size                  = var.asg_min_size
   wait_for_capacity_timeout = "15m"
   vpc_zone_identifier       = var.asg_subnets
+
+  launch_template {
+    id      = aws_launch_template.this.id
+    version = aws_launch_template.this.latest_version
+  }
 
   enabled_metrics = var.enabled_metrics
 
@@ -78,6 +82,7 @@ resource "aws_ebs_volume" "data" {
   count = var.ebs_data_volume ? 1 : 0
 
   availability_zone = var.availability_zone
+  encrypted         = true
   size              = var.ebs_volume_snapshot_id == "" ? var.ebs_volume_size : null
   snapshot_id       = var.ebs_volume_snapshot_id == "" ? null : var.ebs_volume_snapshot_id
 
@@ -93,26 +98,47 @@ locals {
   combined_user_data = "${data.cloudinit_config.this.rendered}\n${var.additional_user_data}"
 }
 
-resource "aws_launch_configuration" "this" {
-  name_prefix                 = var.name
-  associate_public_ip_address = false
-  iam_instance_profile        = aws_iam_instance_profile.this.id
-  image_id                    = var.ami_id
-  instance_type               = var.asg_instance_type
-  key_name                    = var.asg_key_name
-  user_data                   = base64encode(local.combined_user_data)
-  enable_monitoring           = true
+resource "aws_launch_template" "this" {
+  name_prefix   = var.name
+  image_id      = var.ami_id
+  instance_type = var.asg_instance_type
+  key_name      = var.asg_key_name
+  user_data     = base64encode(local.combined_user_data)
 
-  security_groups = concat(
-    var.asg_additional_security_groups,
-    [aws_security_group.this.id, ],
-  )
-
-  root_block_device {
-    encrypted   = var.root_volume_encryption
-    volume_type = var.root_volume_type
-    volume_size = var.root_volume_size
+  iam_instance_profile {
+    name = aws_iam_instance_profile.this.name
   }
+
+  monitoring {
+    enabled = true
+  }
+
+  # Enforce IMDSv2 (required by Amazon Linux 2023 AMIs)
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  network_interfaces {
+    associate_public_ip_address = false
+
+    security_groups = concat(
+      var.asg_additional_security_groups,
+      [aws_security_group.this.id],
+    )
+  }
+
+  block_device_mappings {
+    device_name = "/dev/xvda"
+
+    ebs {
+      encrypted   = tostring(var.root_volume_encryption)
+      volume_type = var.root_volume_type
+      volume_size = var.root_volume_size
+    }
+  }
+
   lifecycle {
     create_before_destroy = true
   }

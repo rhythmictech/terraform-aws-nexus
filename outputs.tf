@@ -1,7 +1,7 @@
 
 output "instance_sg_arn" {
-  description = "Security Group ARN attached to instance launch config and thereby the nexus EC2 instance"
-  value       = aws_security_group.elb.arn
+  description = "Security Group ARN attached to the instance launch template and thereby the nexus EC2 instance"
+  value       = aws_security_group.this.arn
 }
 
 output "lb_arn" {
